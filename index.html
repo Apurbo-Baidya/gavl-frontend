@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GAVL — Online Auction Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.6.2/dist/socket.io.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --gold: #C9A84C; --gold-light: #E8C96E; --gold-pale: #F5EDD3;
+    --ink: #0E0E0E; --ink-mid: #1C1C1C; --ash: #6B6B6B; --mist: #B0B0B0;
+    --fog: #E8E8E3; --paper: #F5F4F0; --white: #FAFAF8;
+    --danger: #C13A2B; --success: #2B7A4B;
+    --radius: 4px; --radius-lg: 10px;
+    --font-display: 'Bebas Neue', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --nav-h: 64px; --sidebar-w: 260px;
+  }
+  body { font-family: var(--font-body); background: var(--paper); color: var(--ink); min-height: 100vh; overflow-x: hidden; }
+
+  /* NAV */
+  .nav { position: fixed; top:0; left:0; right:0; z-index:100; height:var(--nav-h); background:var(--ink); display:flex; align-items:center; padding:0 2rem; gap:2rem; border-bottom:1px solid #2a2a2a; }
+  .nav-logo { font-family:var(--font-display); font-size:2.2rem; letter-spacing:4px; color:var(--gold); cursor:pointer; }
+  .nav-logo span { color:var(--white); }
+  .nav-links { display:flex; gap:0.25rem; margin-left:1rem; }
+  .nav-link { font-size:0.8rem; font-weight:400; letter-spacing:1.5px; text-transform:uppercase; color:var(--mist); padding:6px 14px; border-radius:var(--radius); cursor:pointer; transition:all 0.15s; border:none; background:none; }
+  .nav-link:hover { color:var(--white); background:rgba(255,255,255,0.06); }
+  .nav-link.active { color:var(--gold); }
+  .nav-spacer { flex:1; }
+  .nav-search { display:flex; align-items:center; background:#1e1e1e; border:1px solid #333; border-radius:var(--radius); padding:0 12px; gap:8px; width:220px; }
+  .nav-search input { background:none; border:none; outline:none; color:var(--white); font-family:var(--font-body); font-size:0.85rem; width:100%; padding:7px 0; }
+  .nav-search input::placeholder { color:var(--ash); }
+  .nav-actions { display:flex; gap:10px; align-items:center; }
+  .btn { cursor:pointer; border:none; outline:none; font-family:var(--font-body); transition:all 0.15s; }
+  .btn-ghost { background:none; border:1px solid #444; color:var(--mist); padding:7px 18px; border-radius:var(--radius); font-size:0.82rem; }
+  .btn-ghost:hover { border-color:var(--gold); color:var(--gold); }
+  .btn-gold { background:var(--gold); color:var(--ink); font-weight:500; padding:8px 20px; border-radius:var(--radius); font-size:0.82rem; }
+  .btn-gold:hover { background:var(--gold-light); }
+  .avatar { width:36px; height:36px; border-radius:50%; background:var(--gold); color:var(--ink); display:flex; align-items:center; justify-content:center; font-weight:500; font-size:0.8rem; cursor:pointer; }
+  .notif-wrap { position:relative; cursor:pointer; }
+  .notif-icon { color:var(--mist); font-size:1.1rem; padding:4px; }
+  .badge { background:var(--danger); color:#fff; border-radius:50%; width:18px; height:18px; font-size:10px; font-weight:500; display:flex; align-items:center; justify-content:center; margin-left:-10px; margin-top:-8px; }
+
+  /* LAYOUT */
+  .app-shell { margin-top:var(--nav-h); display:flex; min-height:calc(100vh - var(--nav-h)); }
+  .sidebar { width:var(--sidebar-w); background:var(--white); border-right:1px solid var(--fog); position:fixed; top:var(--nav-h); left:0; bottom:0; overflow-y:auto; padding:1.5rem 0; }
+  .sidebar-section { padding:0 1rem 1rem; }
+  .sidebar-label { font-size:0.68rem; font-weight:500; letter-spacing:2px; text-transform:uppercase; color:var(--mist); padding:0 0.75rem; margin-bottom:0.5rem; }
+  .sidebar-item { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:var(--radius); cursor:pointer; font-size:0.875rem; color:var(--ash); transition:all 0.15s; border:none; background:none; width:100%; text-align:left; }
+  .sidebar-item:hover { background:var(--fog); color:var(--ink); }
+  .sidebar-item.active { background:var(--gold-pale); color:var(--ink); font-weight:500; }
+  .sidebar-item.active .si-icon { color:var(--gold); }
+  .si-icon { font-size:1rem; width:18px; text-align:center; }
+  .sidebar-divider { border:none; border-top:1px solid var(--fog); margin:0.75rem 1rem; }
+  .sidebar-count { margin-left:auto; background:var(--fog); color:var(--ash); font-size:0.7rem; padding:2px 7px; border-radius:20px; }
+  .sidebar-count.live { background:#FDECEA; color:var(--danger); }
+  .main { margin-left:var(--sidebar-w); flex:1; padding:2rem 2.5rem; }
+
+  /* HERO */
+  .hero { background:var(--ink); border-radius:var(--radius-lg); padding:3rem; margin-bottom:2rem; position:relative; overflow:hidden; }
+  .hero::before { content:''; position:absolute; top:-60px; right:-40px; width:340px; height:340px; border-radius:50%; border:60px solid rgba(201,168,76,0.08); }
+  .hero-label { font-size:0.7rem; letter-spacing:3px; text-transform:uppercase; color:var(--gold); margin-bottom:1rem; }
+  .hero-title { font-family:var(--font-display); font-size:3.8rem; letter-spacing:3px; color:var(--white); line-height:1; margin-bottom:1rem; }
+  .hero-title em { color:var(--gold); font-style:normal; }
+  .hero-desc { color:var(--mist); font-size:0.95rem; max-width:440px; line-height:1.6; margin-bottom:1.5rem; }
+  .hero-actions { display:flex; gap:12px; }
+  .hero-stat { position:absolute; right:3rem; bottom:2.5rem; text-align:right; }
+  .hero-stat-num { font-family:var(--font-display); font-size:3rem; letter-spacing:2px; color:var(--gold); }
+  .hero-stat-label { font-size:0.75rem; color:var(--mist); letter-spacing:1px; text-transform:uppercase; }
+
+  /* STATS */
+  .stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-bottom:2rem; }
+  .stat-card { background:var(--white); border:1px solid var(--fog); border-radius:var(--radius-lg); padding:1.25rem 1.5rem; }
+  .stat-label { font-size:0.72rem; letter-spacing:1.5px; text-transform:uppercase; color:var(--ash); margin-bottom:8px; }
+  .stat-val { font-family:var(--font-display); font-size:2rem; letter-spacing:1px; color:var(--ink); }
+  .stat-change { font-size:0.75rem; margin-top:4px; }
+  .stat-change.up { color:var(--success); }
+
+  /* SECTION */
+  .section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem; }
+  .section-title { font-family:var(--font-display); font-size:1.5rem; letter-spacing:1.5px; }
+  .section-link { font-size:0.8rem; color:var(--gold); cursor:pointer; }
+
+  /* AUCTION GRID */
+  .auction-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:1.25rem; margin-bottom:2.5rem; }
+  .auction-card { background:var(--white); border:1px solid var(--fog); border-radius:var(--radius-lg); overflow:hidden; cursor:pointer; transition:transform 0.18s, border-color 0.18s; }
+  .auction-card:hover { transform:translateY(-3px); border-color:var(--gold); }
+  .auction-card-img { height:200px; background:var(--fog); position:relative; overflow:hidden; }
+  .auction-card-img img { width:100%; height:100%; object-fit:cover; }
+  .card-badge { position:absolute; top:10px; left:10px; font-size:0.65rem; font-weight:500; letter-spacing:1.5px; text-transform:uppercase; padding:4px 10px; border-radius:20px; }
+  .badge-live { background:var(--danger); color:#fff; }
+  .badge-upcoming { background:var(--ink); color:var(--gold); }
+  .badge-ended { background:var(--fog); color:var(--ash); }
+  .card-watchlist { position:absolute; top:10px; right:10px; background:rgba(255,255,255,0.9); border-radius:50%; width:32px; height:32px; display:flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer; }
+  .card-body { padding:1rem 1.25rem; }
+  .card-cat { font-size:0.68rem; letter-spacing:2px; text-transform:uppercase; color:var(--mist); margin-bottom:4px; }
+  .card-title { font-weight:500; font-size:0.95rem; color:var(--ink); margin-bottom:0.75rem; line-height:1.4; }
+  .card-price-row { display:flex; justify-content:space-between; align-items:flex-end; }
+  .card-bid-label { font-size:0.7rem; color:var(--ash); text-transform:uppercase; letter-spacing:1px; }
+  .card-bid { font-family:var(--font-mono); font-size:1.1rem; font-weight:500; color:var(--ink); }
+  .card-bid.live { color:var(--danger); }
+  .card-timer { font-family:var(--font-mono); font-size:0.78rem; color:var(--ash); display:flex; align-items:center; gap:4px; }
+  .timer-dot { width:6px; height:6px; border-radius:50%; background:var(--danger); animation:pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .card-footer { border-top:1px solid var(--fog); padding:0.75rem 1.25rem; display:flex; align-items:center; gap:8px; }
+  .card-bids { font-size:0.78rem; color:var(--ash); }
+  .card-bids strong { color:var(--ink); }
+
+  /* FILTERS */
+  .filters { display:flex; gap:8px; margin-bottom:1.5rem; flex-wrap:wrap; }
+  .filter-btn { font-family:var(--font-body); font-size:0.78rem; padding:6px 16px; border-radius:20px; cursor:pointer; transition:all 0.15s; border:1px solid var(--fog); background:var(--white); color:var(--ash); }
+  .filter-btn:hover { border-color:var(--gold); color:var(--ink); }
+  .filter-btn.active { background:var(--ink); border-color:var(--ink); color:var(--white); }
+  .sort-select { margin-left:auto; font-family:var(--font-body); font-size:0.78rem; padding:6px 14px; border:1px solid var(--fog); border-radius:var(--radius); background:var(--white); color:var(--ink); outline:none; cursor:pointer; }
+
+  /* MODAL */
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:200; display:flex; align-items:center; justify-content:center; padding:1rem; opacity:0; pointer-events:none; transition:opacity 0.2s; }
+  .overlay.open { opacity:1; pointer-events:all; }
+  .modal { background:var(--white); border-radius:var(--radius-lg); width:100%; max-width:860px; max-height:90vh; overflow-y:auto; transform:translateY(20px); transition:transform 0.2s; }
+  .overlay.open .modal { transform:translateY(0); }
+  .modal-header { display:flex; align-items:center; justify-content:space-between; padding:1.25rem 1.5rem; border-bottom:1px solid var(--fog); position:sticky; top:0; background:var(--white); z-index:1; }
+  .modal-title { font-family:var(--font-display); font-size:1.2rem; letter-spacing:1px; }
+  .modal-close { background:var(--fog); border:none; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:1rem; color:var(--ash); }
+  .modal-close:hover { background:var(--ink); color:#fff; }
+  .modal-body { display:grid; grid-template-columns:1fr 1fr; }
+  .modal-gallery { padding:1.5rem; }
+  .modal-main-img { background:var(--fog); border-radius:var(--radius-lg); height:280px; overflow:hidden; margin-bottom:0.75rem; }
+  .modal-main-img img { width:100%; height:100%; object-fit:cover; }
+  .modal-thumbs { display:flex; gap:8px; }
+  .modal-thumb { width:64px; height:64px; background:var(--fog); border-radius:var(--radius); overflow:hidden; cursor:pointer; border:2px solid transparent; transition:border-color 0.15s; flex-shrink:0; }
+  .modal-thumb.active { border-color:var(--gold); }
+  .modal-thumb img { width:100%; height:100%; object-fit:cover; }
+  .modal-info { padding:1.5rem; border-left:1px solid var(--fog); }
+  .modal-cat { font-size:0.68rem; letter-spacing:2px; text-transform:uppercase; color:var(--mist); margin-bottom:6px; }
+  .modal-item-title { font-weight:500; font-size:1.1rem; margin-bottom:1rem; line-height:1.4; }
+  .modal-desc { font-size:0.85rem; color:var(--ash); line-height:1.7; margin-bottom:1.25rem; }
+  .bid-box { background:var(--paper); border:1px solid var(--fog); border-radius:var(--radius-lg); padding:1.25rem; margin-bottom:1rem; }
+  .bid-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; }
+  .bid-current-label { font-size:0.7rem; text-transform:uppercase; letter-spacing:1.5px; color:var(--ash); }
+  .bid-current { font-family:var(--font-mono); font-size:1.8rem; font-weight:500; color:var(--danger); }
+  .bid-count { font-size:0.8rem; color:var(--ash); }
+  .bid-timer-row { display:flex; align-items:center; gap:8px; margin-bottom:1rem; }
+  .timer-blocks { display:flex; gap:6px; }
+  .timer-block { background:var(--ink); color:var(--gold); border-radius:var(--radius); padding:4px 10px; font-family:var(--font-mono); font-size:0.9rem; font-weight:500; text-align:center; }
+  .timer-block span { display:block; font-size:0.55rem; color:var(--mist); text-transform:uppercase; letter-spacing:1px; }
+  .bid-input-row { display:flex; gap:8px; }
+  .bid-input { flex:1; padding:10px 14px; border:1px solid var(--fog); border-radius:var(--radius); font-family:var(--font-mono); font-size:1rem; outline:none; background:var(--white); color:var(--ink); transition:border-color 0.15s; }
+  .bid-input:focus { border-color:var(--gold); }
+  .btn-bid { background:var(--gold); color:var(--ink); font-family:var(--font-body); font-weight:500; font-size:0.875rem; padding:10px 20px; border:none; border-radius:var(--radius); cursor:pointer; white-space:nowrap; }
+  .btn-bid:hover { background:var(--gold-light); }
+  .bid-history-title { font-size:0.72rem; text-transform:uppercase; letter-spacing:1.5px; color:var(--ash); margin-bottom:0.75rem; margin-top:1rem; }
+  .bid-item { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--fog); font-size:0.82rem; }
+  .bid-item:last-child { border-bottom:none; }
+  .bidder { font-weight:500; color:var(--ink); }
+  .bid-amt { font-family:var(--font-mono); color:var(--danger); }
+  .bid-time { color:var(--mist); }
+
+  /* TABLES */
+  .my-bids-table { background:var(--white); border:1px solid var(--fog); border-radius:var(--radius-lg); overflow:hidden; margin-bottom:2rem; }
+  table { width:100%; border-collapse:collapse; }
+  thead { background:var(--paper); }
+  th { padding:12px 16px; text-align:left; font-size:0.7rem; text-transform:uppercase; letter-spacing:1.5px; color:var(--ash); font-weight:500; }
+  td { padding:14px 16px; font-size:0.875rem; border-top:1px solid var(--fog); color:var(--ink); }
+  tr:hover td { background:var(--paper); }
+  .status-pill { display:inline-block; padding:3px 10px; border-radius:20px; font-size:0.7rem; font-weight:500; }
+  .pill-winning { background:#E8F5EE; color:var(--success); }
+  .pill-outbid { background:#FDECEA; color:var(--danger); }
+  .pill-won { background:var(--gold-pale); color:#7A5C1E; }
+  .pill-ended { background:var(--fog); color:var(--ash); }
+
+  /* SELL FORM */
+  .sell-grid { display:grid; grid-template-columns:1fr 1fr; gap:2rem; }
+  .form-card { background:var(--white); border:1px solid var(--fog); border-radius:var(--radius-lg); padding:1.5rem; }
+  .form-title { font-family:var(--font-display); font-size:1.2rem; letter-spacing:1px; margin-bottom:1.25rem; }
+  .form-group { margin-bottom:1rem; }
+  .form-label { display:block; font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; color:var(--ash); margin-bottom:6px; }
+  .form-input { width:100%; padding:10px 14px; border:1px solid var(--fog); border-radius:var(--radius); font-family:var(--font-body); font-size:0.9rem; color:var(--ink); outline:none; background:var(--white); transition:border-color 0.15s; }
+  .form-input:focus { border-color:var(--gold); }
+  .form-select { width:100%; padding:10px 14px; border:1px solid var(--fog); border-radius:var(--radius); font-family:var(--font-body); font-size:0.9rem; color:var(--ink); outline:none; background:var(--white); cursor:pointer; }
+  .form-textarea { width:100%; padding:10px 14px; border:1px solid var(--fog); border-radius:var(--radius); font-family:var(--font-body); font-size:0.9rem; color:var(--ink); outline:none; background:var(--white); resize:vertical; min-height:100px; }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  .upload-zone { border:2px dashed var(--fog); border-radius:var(--radius-lg); padding:2.5rem; text-align:center; cursor:pointer; transition:all 0.15s; }
+  .upload-zone:hover { border-color:var(--gold); background:var(--gold-pale); }
+  .upload-text { font-size:0.85rem; color:var(--ash); }
+  .upload-sub { font-size:0.75rem; color:var(--mist); margin-top:4px; }
+  .btn-submit { width:100%; background:var(--ink); color:var(--gold); font-family:var(--font-display); font-size:1.1rem; letter-spacing:2px; padding:14px; border:none; border-radius:var(--radius); cursor:pointer; margin-top:0.5rem; }
+  .btn-submit:hover { background:var(--ink-mid); }
+
+  /* PROFILE */
+  .profile-header { background:var(--white); border:1px solid var(--fog); border-radius:var(--radius-lg); padding:2rem; display:flex; align-items:center; gap:2rem; margin-bottom:2rem; }
+  .profile-avatar { width:80px; height:80px; border-radius:50%; background:var(--gold); display:flex; align-items:center; justify-content:center; font-family:var(--font-display); font-size:2rem; letter-spacing:2px; color:var(--ink); }
+  .profile-name { font-family:var(--font-display); font-size:1.8rem; letter-spacing:2px; }
+  .profile-since { font-size:0.78rem; color:var(--mist); margin-top:2px; }
+  .profile-stats { display:flex; gap:2rem; margin-top:1rem; }
+  .profile-stat-num { font-family:var(--font-display); font-size:1.4rem; color:var(--ink); }
+  .profile-stat-label { font-size:0.68rem; text-transform:uppercase; letter-spacing:1px; color:var(--ash); }
+  .star { color:var(--gold); font-size:1rem; }
+
+  /* AUTH MODAL */
+  .auth-modal { background:var(--white); border-radius:var(--radius-lg); width:100%; max-width:440px; overflow:hidden; transform:translateY(20px); transition:transform 0.2s; }
+  .overlay.open .auth-modal { transform:translateY(0); }
+  .auth-header { background:var(--ink); padding:2rem 2rem 1.5rem; }
+  .auth-logo { font-family:var(--font-display); font-size:1.8rem; letter-spacing:3px; color:var(--gold); }
+  .auth-tagline { font-size:0.8rem; color:var(--mist); margin-top:4px; }
+  .auth-tabs { display:flex; border-bottom:1px solid var(--fog); }
+  .auth-tab { flex:1; padding:1rem; text-align:center; font-size:0.85rem; font-weight:500; cursor:pointer; border:none; background:none; color:var(--ash); border-bottom:2px solid transparent; transition:all 0.15s; }
+  .auth-tab.active { color:var(--ink); border-bottom-color:var(--gold); }
+  .auth-form { padding:1.5rem; }
+  .auth-divider { text-align:center; font-size:0.75rem; color:var(--mist); margin:1rem 0; position:relative; }
+  .auth-divider::before,.auth-divider::after { content:''; position:absolute; top:50%; width:42%; height:1px; background:var(--fog); }
+  .auth-divider::before { left:0; }
+  .auth-divider::after { right:0; }
+  .btn-full { width:100%; background:var(--gold); color:var(--ink); font-family:var(--font-display); letter-spacing:2px; font-size:1rem; padding:12px; border:none; border-radius:var(--radius); cursor:pointer; margin-top:0.5rem; }
+  .btn-full:hover { background:var(--gold-light); }
+  .btn-full:disabled { opacity:0.6; cursor:not-allowed; }
+  .form-hint { text-align:center; font-size:0.78rem; color:var(--ash); margin-top:1rem; }
+  .form-hint a { color:var(--gold); cursor:pointer; }
+  .form-error { background:#FDECEA; color:var(--danger); padding:10px 14px; border-radius:var(--radius); font-size:0.82rem; margin-bottom:1rem; display:none; }
+  .form-error.visible { display:block; }
+
+  /* NOTIFICATIONS */
+  .notif-panel { position:fixed; top:var(--nav-h); right:0; width:360px; background:var(--white); border-left:1px solid var(--fog); bottom:0; z-index:150; transform:translateX(100%); transition:transform 0.25s; overflow-y:auto; }
+  .notif-panel.open { transform:translateX(0); }
+  .notif-panel-header { padding:1.25rem 1.5rem; border-bottom:1px solid var(--fog); display:flex; align-items:center; justify-content:space-between; }
+  .notif-panel-title { font-family:var(--font-display); font-size:1.2rem; letter-spacing:1px; }
+  .notif-item { padding:1rem 1.5rem; border-bottom:1px solid var(--fog); display:flex; gap:12px; }
+  .notif-dot { width:8px; height:8px; border-radius:50%; background:var(--gold); margin-top:5px; flex-shrink:0; }
+  .notif-dot.read { background:var(--fog); }
+  .notif-text { font-size:0.85rem; line-height:1.5; color:var(--ink); }
+  .notif-time { font-size:0.72rem; color:var(--mist); margin-top:4px; }
+
+  /* TOAST */
+  .toast-container { position:fixed; bottom:2rem; right:2rem; z-index:300; display:flex; flex-direction:column; gap:8px; }
+  .toast { background:var(--ink); color:var(--white); padding:12px 20px; border-radius:var(--radius); font-size:0.85rem; display:flex; align-items:center; gap:10px; animation:slideIn 0.3s ease; max-width:320px; }
+  .toast.success { border-left:3px solid var(--success); }
+  .toast.error { border-left:3px solid var(--danger); }
+  .toast.info { border-left:3px solid var(--gold); }
+  @keyframes slideIn { from{transform:translateX(40px);opacity:0} to{transform:translateX(0);opacity:1} }
+
+  /* LOADING */
+  .loading { text-align:center; padding:4rem 2rem; color:var(--ash); }
+  .spinner { width:32px; height:32px; border:3px solid var(--fog); border-top-color:var(--gold); border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 1rem; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .empty-state { text-align:center; padding:4rem 2rem; color:var(--ash); }
+  .empty-icon { font-size:3rem; margin-bottom:1rem; }
+
+  /* PAGE */
+  .page-header { margin-bottom:2rem; }
+  .page-title { font-family:var(--font-display); font-size:2.8rem; letter-spacing:2px; color:var(--ink); line-height:1; }
+  .page-sub { color:var(--ash); font-size:0.875rem; margin-top:6px; }
+  .page-header-row { display:flex; align-items:flex-end; justify-content:space-between; }
+
+  /* USER PILL IN NAV */
+  .user-name { color:var(--mist); font-size:0.78rem; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-logo" onclick="navigate('home')">GAVL<span>.</span></div>
+  <div class="nav-links">
+    <button class="nav-link active" onclick="navigate('home')">Explore</button>
+    <button class="nav-link" onclick="navigate('sell')">Sell</button>
+    <button class="nav-link" onclick="navigate('results')">Results</button>
+  </div>
+  <div class="nav-spacer"></div>
+  <div class="nav-search">
+    <span style="color:var(--ash)">&#x2315;</span>
+    <input type="text" placeholder="Search auctions..." id="globalSearch" oninput="handleSearch(this.value)" />
+  </div>
+  <div class="nav-actions">
+    <div class="notif-wrap" onclick="toggleNotif()" id="notifWrap" style="display:none">
+      <span class="notif-icon">&#x1F514;</span>
+      <div class="badge" id="notifBadge">0</div>
+    </div>
+    <span class="user-name" id="navUserName"></span>
+    <button class="btn btn-ghost" id="navSignIn" onclick="openAuth()">Sign in</button>
+    <button class="btn btn-ghost" id="navSignOut" style="display:none" onclick="handleSignOut()">Sign out</button>
+    <div class="avatar" id="navAvatar" style="display:none" onclick="navigate('profile')">?</div>
+  </div>
+</nav>
+
+<!-- NOTIFICATION PANEL -->
+<div class="notif-panel" id="notifPanel">
+  <div class="notif-panel-header">
+    <span class="notif-panel-title">NOTIFICATIONS</span>
+    <button class="modal-close" onclick="toggleNotif()">&#x2715;</button>
+  </div>
+  <div id="notifList"><div class="loading"><div class="spinner"></div></div></div>
+</div>
+
+<!-- APP SHELL -->
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Browse</div>
+      <button class="sidebar-item active" onclick="setFilter('all')"><span class="si-icon">&#x25C8;</span> All Auctions <span class="sidebar-count" id="countAll">-</span></button>
+      <button class="sidebar-item" onclick="setFilter('live')"><span class="si-icon">&#x25CF;</span> Live Now <span class="sidebar-count live" id="countLive">-</span></button>
+      <button class="sidebar-item" onclick="setFilter('upcoming')"><span class="si-icon">&#x25F7;</span> Upcoming <span class="sidebar-count" id="countUpcoming">-</span></button>
+      <button class="sidebar-item" onclick="setFilter('ending')"><span class="si-icon">&#x23F3;</span> Ending Soon <span class="sidebar-count" id="countEnding">-</span></button>
+    </div>
+    <hr class="sidebar-divider" />
+    <div class="sidebar-section">
+      <div class="sidebar-label">Categories</div>
+      <button class="sidebar-item" onclick="setCategory('Watches')"><span class="si-icon">&#x231A;</span> Watches</button>
+      <button class="sidebar-item" onclick="setCategory('Fine Art')"><span class="si-icon">&#x1F3A8;</span> Fine Art</button>
+      <button class="sidebar-item" onclick="setCategory('Jewelry')"><span class="si-icon">&#x1F48E;</span> Jewelry</button>
+      <button class="sidebar-item" onclick="setCategory('Collectibles')"><span class="si-icon">&#x1F3FA;</span> Collectibles</button>
+      <button class="sidebar-item" onclick="setCategory('Wine & Spirits')"><span class="si-icon">&#x1F377;</span> Wine &amp; Spirits</button>
+      <button class="sidebar-item" onclick="setCategory('Furniture')"><span class="si-icon">&#x1FA91;</span> Furniture</button>
+      <button class="sidebar-item" onclick="setCategory('Cameras')"><span class="si-icon">&#x1F4F7;</span> Cameras</button>
+      <button class="sidebar-item" onclick="setCategory('Instruments')"><span class="si-icon">&#x1F3B8;</span> Instruments</button>
+    </div>
+    <hr class="sidebar-divider" />
+    <div class="sidebar-section">
+      <div class="sidebar-label">My Account</div>
+      <button class="sidebar-item" onclick="navigate('dashboard')"><span class="si-icon">&#x229E;</span> Dashboard</button>
+      <button class="sidebar-item" onclick="navigate('mybids')"><span class="si-icon">&#x21BB;</span> My Bids</button>
+      <button class="sidebar-item" onclick="navigate('watchlist')"><span class="si-icon">&#x2661;</span> Watchlist</button>
+      <button class="sidebar-item" onclick="navigate('sell')"><span class="si-icon">&#xFF0B;</span> List Item</button>
+      <button class="sidebar-item" onclick="navigate('profile')"><span class="si-icon">&#x25CE;</span> Profile</button>
+    </div>
+    <hr class="sidebar-divider" />
+    <div class="sidebar-section">
+      <div style="background:var(--gold-pale);border-radius:var(--radius);padding:1rem;font-size:0.78rem;line-height:1.5;color:#7A5C1E">
+        <strong>Buyer's premium:</strong> 15% + VAT applies to all winning bids.
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="mainContent">
+    <div class="loading"><div class="spinner"></div><p>Loading auctions...</p></div>
+  </main>
+</div>
+
+<!-- AUCTION DETAIL MODAL -->
+<div class="overlay" id="auctionModal" onclick="closeModalOutside(event)">
+  <div class="modal" id="modalContent">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">ITEM DETAILS</span>
+      <button class="modal-close" onclick="closeAuctionModal()">&#x2715;</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-gallery">
+        <div class="modal-main-img"><img id="modalMainImg" src="" alt="Item" /></div>
+        <div class="modal-thumbs" id="modalThumbs"></div>
+      </div>
+      <div class="modal-info">
+        <div class="modal-cat" id="modalCat"></div>
+        <div class="modal-item-title" id="modalItemTitle"></div>
+        <div class="modal-desc" id="modalDesc"></div>
+        <div class="bid-box">
+          <div class="bid-row">
+            <div>
+              <div class="bid-current-label">Current Bid</div>
+              <div class="bid-current" id="modalBidCurrent">$0</div>
+            </div>
+            <div style="text-align:right">
+              <div class="bid-count" id="modalBidCount">0 bids</div>
+              <div style="font-size:0.72rem;color:var(--ash);margin-top:2px">Est. <span id="modalEst"></span></div>
+            </div>
+          </div>
+          <div class="bid-timer-row">
+            <div class="timer-dot"></div>
+            <div class="timer-blocks">
+              <div class="timer-block"><span>Hrs</span><span id="timerH">00</span></div>
+              <div class="timer-block"><span>Min</span><span id="timerM">00</span></div>
+              <div class="timer-block"><span>Sec</span><span id="timerS">00</span></div>
+            </div>
+          </div>
+          <div class="bid-input-row">
+            <input type="number" class="bid-input" id="bidAmount" placeholder="Enter bid amount..." />
+            <button class="btn-bid" onclick="placeBid()" id="placeBidBtn">Place Bid</button>
+          </div>
+        </div>
+        <div class="bid-history-title">Bid History</div>
+        <div id="bidHistoryList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AUTH MODAL -->
+<div class="overlay" id="authModal" onclick="closeAuthOutside(event)">
+  <div class="auth-modal">
+    <div class="auth-header">
+      <div class="auth-logo">GAVL.</div>
+      <div class="auth-tagline">The world's finest online auction platform</div>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabSignin" onclick="setAuthTab('signin')">Sign In</button>
+      <button class="auth-tab" id="tabRegister" onclick="setAuthTab('register')">Register</button>
+    </div>
+    <div class="auth-form" id="authFormContent"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const API = 'http://localhost:5000/api/v1';
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let currentPage = 'home';
+let currentFilter = 'all';
+let currentCategory = '';
+let currentItem = null;
+let timerInterval = null;
+let notifOpen = false;
+let authTab = 'signin';
+let searchQuery = '';
+let currentUser = null;
+let authToken = localStorage.getItem('gavl_token') || null;
+let lots = [];
+let socket = null;
+
+// ── API HELPER ────────────────────────────────────────────────────────────────
+async function api(endpoint, options = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+  const res = await fetch(API + endpoint, { ...options, headers: { ...headers, ...options.headers } });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  return data;
+}
+
+// ── AUTH ──────────────────────────────────────────────────────────────────────
+function openAuth() {
+  document.getElementById('authModal').classList.add('open');
+  renderAuthForm();
+}
+function closeAuthOutside(e) { if (e.target.id === 'authModal') document.getElementById('authModal').classList.remove('open'); }
+function closeAuthModal() { document.getElementById('authModal').classList.remove('open'); }
+
+function setAuthTab(tab) {
+  authTab = tab;
+  document.getElementById('tabSignin').classList.toggle('active', tab === 'signin');
+  document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+  renderAuthForm();
+}
+
+function renderAuthForm() {
+  const el = document.getElementById('authFormContent');
+  if (authTab === 'signin') {
+    el.innerHTML = `
+      <div class="form-error" id="authError"></div>
+      <div class="auth-divider">sign in with email</div>
+      <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-input" id="loginEmail" placeholder="you@example.com" /></div>
+      <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-input" id="loginPassword" placeholder="••••••••" /></div>
+      <button class="btn-full" id="signInBtn" onclick="handleSignIn()">SIGN IN</button>
+      <p class="form-hint">New to GAVL? <a onclick="setAuthTab('register')">Create account</a></p>
+      <p class="form-hint" style="margin-top:0.5rem;font-size:0.72rem;color:var(--mist)">Test: james@example.com / Test1234!</p>`;
+  } else {
+    el.innerHTML = `
+      <div class="form-error" id="authError"></div>
+      <div class="form-group"><label class="form-label">Full Name</label><input type="text" class="form-input" id="regName" placeholder="Your name" /></div>
+      <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-input" id="regEmail" placeholder="you@example.com" /></div>
+      <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-input" id="regPassword" placeholder="Min 8 characters" /></div>
+      <div class="form-group"><label class="form-label">Account Type</label>
+        <select class="form-select" id="regRole"><option value="buyer">Buyer</option><option value="seller">Seller</option></select>
+      </div>
+      <button class="btn-full" id="registerBtn" onclick="handleRegister()">CREATE ACCOUNT</button>
+      <p class="form-hint">Already have an account? <a onclick="setAuthTab('signin')">Sign in</a></p>`;
+  }
+}
+
+async function handleSignIn() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const btn = document.getElementById('signInBtn');
+  const errEl = document.getElementById('authError');
+  errEl.classList.remove('visible');
+  if (!email || !password) { errEl.textContent = 'Please enter email and password.'; errEl.classList.add('visible'); return; }
+  btn.textContent = 'Signing in...'; btn.disabled = true;
+  try {
+    const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    authToken = data.token;
+    localStorage.setItem('gavl_token', authToken);
+    currentUser = data.data;
+    closeAuthModal();
+    updateNavForUser();
+    connectSocket();
+    loadNotifications();
+    showToast('Welcome back, ' + currentUser.name.split(' ')[0] + '!', 'success');
+    render();
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add('visible');
+    btn.textContent = 'SIGN IN'; btn.disabled = false;
+  }
+}
+
+async function handleRegister() {
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const role = document.getElementById('regRole').value;
+  const btn = document.getElementById('registerBtn');
+  const errEl = document.getElementById('authError');
+  errEl.classList.remove('visible');
+  if (!name || !email || !password) { errEl.textContent = 'Please fill in all fields.'; errEl.classList.add('visible'); return; }
+  if (password.length < 8) { errEl.textContent = 'Password must be at least 8 characters.'; errEl.classList.add('visible'); return; }
+  btn.textContent = 'Creating account...'; btn.disabled = true;
+  try {
+    const data = await api('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, role }) });
+    authToken = data.token;
+    localStorage.setItem('gavl_token', authToken);
+    currentUser = data.data;
+    closeAuthModal();
+    updateNavForUser();
+    connectSocket();
+    showToast('Welcome to GAVL, ' + currentUser.name.split(' ')[0] + '!', 'success');
+    render();
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add('visible');
+    btn.textContent = 'CREATE ACCOUNT'; btn.disabled = false;
+  }
+}
+
+async function handleSignOut() {
+  try { await api('/auth/logout'); } catch (_) {}
+  authToken = null; currentUser = null;
+  localStorage.removeItem('gavl_token');
+  if (socket) { socket.disconnect(); socket = null; }
+  updateNavForUser();
+  navigate('home');
+  showToast('Signed out successfully', 'info');
+}
+
+function updateNavForUser() {
+  const signInBtn = document.getElementById('navSignIn');
+  const signOutBtn = document.getElementById('navSignOut');
+  const avatar = document.getElementById('navAvatar');
+  const userName = document.getElementById('navUserName');
+  const notifWrap = document.getElementById('notifWrap');
+  if (currentUser) {
+    signInBtn.style.display = 'none';
+    signOutBtn.style.display = 'block';
+    avatar.style.display = 'flex';
+    notifWrap.style.display = 'flex';
+    const initials = currentUser.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    avatar.textContent = initials;
+    userName.textContent = currentUser.name.split(' ')[0];
+  } else {
+    signInBtn.style.display = 'block';
+    signOutBtn.style.display = 'none';
+    avatar.style.display = 'none';
+    notifWrap.style.display = 'none';
+    userName.textContent = '';
+  }
+}
+
+async function restoreSession() {
+  if (!authToken) return;
+  try {
+    const data = await api('/auth/me');
+    currentUser = data.data;
+    updateNavForUser();
+    connectSocket();
+    loadNotifications();
+  } catch (_) {
+    authToken = null;
+    localStorage.removeItem('gavl_token');
+  }
+}
+
+// ── SOCKET.IO ─────────────────────────────────────────────────────────────────
+function connectSocket() {
+  if (!authToken) return;
+  socket = io('http://localhost:5000', { auth: { token: authToken } });
+  socket.on('bid:placed', (data) => {
+    const lot = lots.find(l => l._id === data.lotId);
+    if (lot) { lot.currentBid = data.amount; lot.bidCount = data.bidCount; }
+    if (currentItem && currentItem._id === data.lotId) {
+      document.getElementById('modalBidCurrent').textContent = '$' + data.amount.toLocaleString();
+      document.getElementById('modalBidCount').textContent = data.bidCount + ' bids';
+    }
+    if (currentPage === 'home') render();
+  });
+  socket.on('outbid', (data) => { showToast('You have been outbid on ' + data.lotTitle, 'error'); loadNotifications(); });
+  socket.on('auction:won', (data) => { showToast('You won: ' + data.lotTitle + ' for $' + data.winningBid.toLocaleString(), 'success'); });
+  socket.on('auction:ended', (data) => {
+    const lot = lots.find(l => l._id === data.lotId);
+    if (lot) lot.status = 'ended';
+    if (currentPage === 'home') render();
+  });
+}
+
+// ── LOTS FROM API ─────────────────────────────────────────────────────────────
+async function loadLots() {
+  try {
+    let endpoint = '/lots?limit=50';
+    if (currentFilter === 'live') endpoint += '&status=live';
+    else if (currentFilter === 'upcoming') endpoint += '&status=upcoming';
+    else if (currentFilter === 'ending') endpoint += '&status=live';
+    if (currentCategory) endpoint += '&category=' + encodeURIComponent(currentCategory);
+    if (searchQuery) endpoint += '&search=' + encodeURIComponent(searchQuery);
+    const data = await api(endpoint);
+    lots = data.data;
+    return lots;
+  } catch (err) {
+    showToast('Could not load auctions: ' + err.message, 'error');
+    return [];
+  }
+}
+
+async function loadStats() {
+  try {
+    const data = await api('/lots/stats');
+    const s = data.data;
+    const el = id => document.getElementById(id);
+    if (el('countAll')) el('countAll').textContent = (s.liveAuctions || 0) + (s.upcomingAuctions || 0);
+    if (el('countLive')) el('countLive').textContent = s.liveAuctions || 0;
+    if (el('countUpcoming')) el('countUpcoming').textContent = s.upcomingAuctions || 0;
+    if (el('countEnding')) el('countEnding').textContent = s.endedToday || 0;
+  } catch (_) {}
+}
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+function navigate(page) {
+  if (['dashboard','mybids','watchlist','sell','profile'].includes(page) && !currentUser) {
+    showToast('Please sign in to access that page', 'info');
+    openAuth();
+    return;
+  }
+  currentPage = page;
+  render();
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  currentCategory = '';
+  currentPage = 'home';
+  render();
+}
+
+function setCategory(cat) {
+  currentCategory = cat;
+  currentFilter = 'all';
+  currentPage = 'home';
+  render();
+}
+
+function handleSearch(val) {
+  searchQuery = val.toLowerCase();
+  currentPage = 'home';
+  render();
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+async function render() {
+  const main = document.getElementById('mainContent');
+  main.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+  switch (currentPage) {
+    case 'home':      await renderHome(main); break;
+    case 'dashboard': await renderDashboard(main); break;
+    case 'mybids':    await renderMyBids(main); break;
+    case 'watchlist': await renderWatchlist(main); break;
+    case 'sell':      renderSell(main); break;
+    case 'profile':   await renderProfile(main); break;
+    case 'results':   await renderResults(main); break;
+    default:          await renderHome(main);
+  }
+}
+
+// ── HOME ──────────────────────────────────────────────────────────────────────
+async function renderHome(main) {
+  await loadLots();
+  loadStats();
+  let items = [...lots];
+  if (currentFilter === 'ending') items = items.filter(i => i.status === 'live' && new Date(i.endTime) - new Date() < 3 * 60 * 60 * 1000);
+
+  const showHero = currentFilter === 'all' && !currentCategory && !searchQuery;
+  const title = currentCategory ? currentCategory.toUpperCase() : currentFilter === 'live' ? 'LIVE NOW' : currentFilter === 'upcoming' ? 'UPCOMING' : currentFilter === 'ending' ? 'ENDING SOON' : searchQuery ? 'SEARCH RESULTS' : 'ALL AUCTIONS';
+
+  main.innerHTML = `
+    ${showHero ? `
+    <div class="hero">
+      <div class="hero-label">&#x2736; Bidding Now Open</div>
+      <div class="hero-title">Bid on the<br/><em>Extraordinary</em></div>
+      <div class="hero-desc">Fine watches, art, jewelry, and collectibles from verified sellers worldwide. Every item authenticated and guaranteed.</div>
+      <div class="hero-actions">
+        <button class="btn btn-gold" onclick="setFilter('live')">View Live Auctions</button>
+        <button class="btn btn-ghost" onclick="navigate('sell')">Start Selling</button>
+      </div>
+      <div class="hero-stat"><div class="hero-stat-num" id="heroSoldNum">$0</div><div class="hero-stat-label">Total Sold</div></div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">Live Auctions</div><div class="stat-val" id="statLive">-</div></div>
+      <div class="stat-card"><div class="stat-label">Upcoming</div><div class="stat-val" id="statUpcoming">-</div></div>
+      <div class="stat-card"><div class="stat-label">Total Bids</div><div class="stat-val" id="statBids">-</div></div>
+      <div class="stat-card"><div class="stat-label">Ended Today</div><div class="stat-val" id="statEnded">-</div></div>
+    </div>` : ''}
+    <div class="section-header">
+      <div class="section-title">${title}</div>
+      <span class="section-link">${items.length} items</span>
+    </div>
+    <div class="filters">
+      <button class="filter-btn ${currentFilter==='all'&&!currentCategory?'active':''}" onclick="setFilter('all')">All</button>
+      <button class="filter-btn ${currentFilter==='live'?'active':''}" onclick="setFilter('live')">Live</button>
+      <button class="filter-btn ${currentFilter==='upcoming'?'active':''}" onclick="setFilter('upcoming')">Upcoming</button>
+      <button class="filter-btn ${currentFilter==='ending'?'active':''}" onclick="setFilter('ending')">Ending Soon</button>
+    </div>
+    ${items.length === 0 ? '<div class="empty-state"><div class="empty-icon">&#x1F50D;</div><p>No auctions found</p></div>' : ''}
+    <div class="auction-grid">${items.map(renderCard).join('')}</div>`;
+
+  // Load real stats
+  try {
+    const s = await api('/lots/stats');
+    const d = s.data;
+    if (document.getElementById('statLive')) {
+      document.getElementById('statLive').textContent = d.liveAuctions;
+      document.getElementById('statUpcoming').textContent = d.upcomingAuctions;
+      document.getElementById('statBids').textContent = d.totalBids.toLocaleString();
+      document.getElementById('statEnded').textContent = d.endedToday;
+      if (document.getElementById('heroSoldNum')) document.getElementById('heroSoldNum').textContent = '$' + Math.round((d.totalSold || 0) / 1000) + 'K';
+    }
+  } catch (_) {}
+}
+
+function renderCard(lot) {
+  const status = lot.status;
+  const badgeClass = status === 'live' ? 'badge-live' : status === 'upcoming' ? 'badge-upcoming' : 'badge-ended';
+  const badgeText = status === 'live' ? '&#x25CF; LIVE' : status === 'upcoming' ? '&#x25F7; UPCOMING' : '&#x2713; ENDED';
+  const img = lot.images && lot.images[0] ? lot.images[0].url : 'https://images.unsplash.com/photo-1523170335258-f5ed11844a49?w=600&q=80';
+  const endsIn = lot.endTime ? Math.max(0, Math.floor((new Date(lot.endTime) - new Date()) / 1000)) : 0;
+  const timeStr = status === 'live' ? formatTime(endsIn) : status === 'upcoming' ? 'Starts ' + new Date(lot.startTime).toLocaleDateString() : 'Ended';
+  const estimate = lot.estimateLow && lot.estimateHigh ? '$' + lot.estimateLow.toLocaleString() + '&#8211;$' + lot.estimateHigh.toLocaleString() : '';
+  return `
+    <div class="auction-card" onclick="openItem('${lot._id}')">
+      <div class="auction-card-img">
+        <img src="${img}" alt="${lot.title}" loading="lazy" />
+        <span class="card-badge ${badgeClass}">${badgeText}</span>
+        <div class="card-watchlist" onclick="toggleWatch(event,'${lot._id}')">&#x2661;</div>
+      </div>
+      <div class="card-body">
+        <div class="card-cat">${lot.category}</div>
+        <div class="card-title">${lot.title}</div>
+        <div class="card-price-row">
+          <div>
+            <div class="card-bid-label">${status === 'upcoming' ? 'Estimate' : 'Current Bid'}</div>
+            <div class="card-bid ${status === 'live' ? 'live' : ''}">${status === 'upcoming' ? estimate : '$' + (lot.currentBid || 0).toLocaleString()}</div>
+          </div>
+          <div class="card-timer">${status === 'live' ? '<div class="timer-dot"></div>' : ''}${timeStr}</div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <span class="card-bids"><strong>${lot.bidCount || 0}</strong> bids</span>
+        <span style="flex:1"></span>
+        <span style="font-size:0.72rem;color:var(--ash)">${estimate}</span>
+      </div>
+    </div>`;
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────────
+async function renderDashboard(main) {
+  try {
+    const data = await api('/users/me/dashboard');
+    const d = data.data;
+    main.innerHTML = `
+      <div class="page-header-row">
+        <div class="page-header"><div class="page-title">DASHBOARD</div><div class="page-sub">Welcome back, ${currentUser.name.split(' ')[0]}.</div></div>
+        <button class="btn btn-gold" onclick="navigate('sell')">+ List New Item</button>
+      </div>
+      <div class="stats-row" style="margin-bottom:2rem">
+        <div class="stat-card"><div class="stat-label">Active Bids</div><div class="stat-val">${d.activeBids}</div></div>
+        <div class="stat-card"><div class="stat-label">Winning</div><div class="stat-val">${d.winning}</div></div>
+        <div class="stat-card"><div class="stat-label">Items Won</div><div class="stat-val">${d.itemsWon}</div></div>
+        <div class="stat-card"><div class="stat-label">Unread Alerts</div><div class="stat-val">${d.unreadNotifications}</div></div>
+      </div>
+      <div class="section-header"><div class="section-title">MY LISTINGS</div><span class="section-link" onclick="navigate('sell')">+ Add new</span></div>
+      <div class="my-bids-table">
+        <table>
+          <thead><tr><th>Item</th><th>Status</th><th>Current Bid</th><th>Bids</th></tr></thead>
+          <tbody>${d.myListings.length ? d.myListings.map(l => `
+            <tr><td style="font-weight:500">${l.title}</td>
+            <td><span class="status-pill ${l.status==='live'?'pill-winning':'pill-ended'}">${l.status}</span></td>
+            <td style="font-family:var(--font-mono)">$${(l.currentBid||0).toLocaleString()}</td>
+            <td>${l.bidCount||0}</td></tr>`).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--ash)">No listings yet</td></tr>'}</tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    main.innerHTML = `<div class="empty-state"><p>Could not load dashboard: ${err.message}</p></div>`;
+  }
+}
+
+// ── MY BIDS ───────────────────────────────────────────────────────────────────
+async function renderMyBids(main) {
+  try {
+    const data = await api('/users/me/bids');
+    const bids = data.data;
+    main.innerHTML = `
+      <div class="page-header"><div class="page-title">MY BIDS</div><div class="page-sub">All your bidding history</div></div>
+      <div class="my-bids-table">
+        <table>
+          <thead><tr><th>Item</th><th>My Bid</th><th>Current</th><th>Status</th><th>Ends</th></tr></thead>
+          <tbody>${bids.length ? bids.map(b => {
+            const lot = b.lot;
+            if (!lot) return '';
+            const isWinning = b.isWinningLot;
+            const isWon = b.isWon;
+            const isEnded = lot.status === 'ended';
+            const statusLabel = isWon ? 'Won' : isEnded ? 'Ended' : isWinning ? 'Winning' : 'Outbid';
+            const pillClass = isWon ? 'pill-won' : isEnded ? 'pill-ended' : isWinning ? 'pill-winning' : 'pill-outbid';
+            const endsIn = lot.endTime ? new Date(lot.endTime) : null;
+            return `<tr>
+              <td style="font-weight:500">${lot.title}</td>
+              <td style="font-family:var(--font-mono)">$${b.amount.toLocaleString()}</td>
+              <td style="font-family:var(--font-mono)">$${(lot.currentBid||0).toLocaleString()}</td>
+              <td><span class="status-pill ${pillClass}">${statusLabel}</span></td>
+              <td style="font-size:0.82rem;color:var(--ash)">${endsIn ? (isEnded ? 'Ended' : formatTime(Math.max(0,Math.floor((endsIn-new Date())/1000)))) : '-'}</td>
+            </tr>`;
+          }).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--ash)">No bids placed yet</td></tr>'}</tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    main.innerHTML = `<div class="empty-state"><p>Could not load bids: ${err.message}</p></div>`;
+  }
+}
+
+// ── WATCHLIST ─────────────────────────────────────────────────────────────────
+async function renderWatchlist(main) {
+  try {
+    const data = await api('/users/me/watchlist');
+    const items = data.data;
+    main.innerHTML = `
+      <div class="page-header"><div class="page-title">WATCHLIST</div><div class="page-sub">${items.length} item${items.length !== 1 ? 's' : ''} saved</div></div>
+      ${items.length === 0
+        ? '<div class="empty-state"><div class="empty-icon">&#x2661;</div><p>Your watchlist is empty</p></div>'
+        : '<div class="auction-grid">' + items.map(renderCard).join('') + '</div>'}`;
+  } catch (err) {
+    main.innerHTML = `<div class="empty-state"><p>Could not load watchlist: ${err.message}</p></div>`;
+  }
+}
+
+// ── SELL ──────────────────────────────────────────────────────────────────────
+function renderSell(main) {
+  main.innerHTML = `
+    <div class="page-header"><div class="page-title">LIST AN ITEM</div><div class="page-sub">Fill in the details to create your auction listing</div></div>
+    <div class="sell-grid">
+      <div>
+        <div class="form-card">
+          <div class="form-title">ITEM DETAILS</div>
+          <div class="form-group"><label class="form-label">Item Title</label><input type="text" class="form-input" id="sellTitle" placeholder="e.g. 1967 Rolex Submariner" /></div>
+          <div class="form-group"><label class="form-label">Category</label>
+            <select class="form-select" id="sellCategory">
+              <option value="">Select category...</option>
+              <option>Watches</option><option>Fine Art</option><option>Jewelry</option>
+              <option>Collectibles</option><option>Wine & Spirits</option>
+              <option>Furniture</option><option>Cameras</option><option>Instruments</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Condition</label>
+            <select class="form-select" id="sellCondition">
+              <option>Mint</option><option>Excellent</option><option>Very Good</option><option>Good</option><option>Fair</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" id="sellDesc" placeholder="Describe the item's condition, provenance, and notable features..."></textarea></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Year / Period</label><input type="text" class="form-input" id="sellYear" placeholder="e.g. 1967" /></div>
+            <div class="form-group"><label class="form-label">Provenance</label><input type="text" class="form-input" id="sellProvenance" placeholder="Origin / history" /></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="form-card">
+          <div class="form-title">AUCTION SETTINGS</div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Starting Bid ($)</label><input type="number" class="form-input" id="sellStartBid" placeholder="0" /></div>
+            <div class="form-group"><label class="form-label">Reserve Price ($)</label><input type="number" class="form-input" id="sellReserve" placeholder="Optional" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Estimate Low ($)</label><input type="number" class="form-input" id="sellEstLow" placeholder="0" /></div>
+            <div class="form-group"><label class="form-label">Estimate High ($)</label><input type="number" class="form-input" id="sellEstHigh" placeholder="0" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Start Date</label><input type="datetime-local" class="form-input" id="sellStart" /></div>
+            <div class="form-group"><label class="form-label">End Date</label><input type="datetime-local" class="form-input" id="sellEnd" /></div>
+          </div>
+          <div class="form-group"><label class="form-label">Bid Increment ($)</label>
+            <select class="form-select" id="sellIncrement">
+              <option value="25">$25</option><option value="50" selected>$50</option>
+              <option value="100">$100</option><option value="250">$250</option>
+              <option value="500">$500</option><option value="1000">$1,000</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-card" style="margin-top:1rem">
+          <div style="font-size:0.78rem;color:var(--ash);line-height:1.6;margin-bottom:1rem">By listing, you agree to GAVL's Terms of Sale. A 12% seller's commission applies to the hammer price.</div>
+          <button class="btn-submit" onclick="handleSubmitListing()">SUBMIT LISTING</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function handleSubmitListing() {
+  if (!currentUser) { openAuth(); return; }
+  const title = document.getElementById('sellTitle').value.trim();
+  const category = document.getElementById('sellCategory').value;
+  const description = document.getElementById('sellDesc').value.trim();
+  const startingBid = document.getElementById('sellStartBid').value;
+  const estimateLow = document.getElementById('sellEstLow').value;
+  const estimateHigh = document.getElementById('sellEstHigh').value;
+  const startTime = document.getElementById('sellStart').value;
+  const endTime = document.getElementById('sellEnd').value;
+  if (!title || !category || !description || !startingBid || !estimateLow || !estimateHigh || !startTime || !endTime) {
+    showToast('Please fill in all required fields', 'error'); return;
+  }
+  const btn = document.querySelector('.btn-submit');
+  btn.textContent = 'SUBMITTING...';
+  try {
+    await api('/lots', {
+      method: 'POST',
+      body: JSON.stringify({
+        title, category, description,
+        condition: document.getElementById('sellCondition').value,
+        yearPeriod: document.getElementById('sellYear').value,
+        provenance: document.getElementById('sellProvenance').value,
+        startingBid: Number(startingBid),
+        reservePrice: document.getElementById('sellReserve').value ? Number(document.getElementById('sellReserve').value) : null,
+        estimateLow: Number(estimateLow),
+        estimateHigh: Number(estimateHigh),
+        bidIncrement: Number(document.getElementById('sellIncrement').value),
+        startTime: new Date(startTime).toISOString(),
+        endTime: new Date(endTime).toISOString(),
+      })
+    });
+    showToast('Listing submitted for review! We will notify you within 24h.', 'success');
+    navigate('dashboard');
+  } catch (err) {
+    showToast(err.message, 'error');
+    btn.textContent = 'SUBMIT LISTING';
+  }
+}
+
+// ── PROFILE ───────────────────────────────────────────────────────────────────
+async function renderProfile(main) {
+  try {
+    const data = await api('/auth/me');
+    const u = data.data;
+    const initials = u.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    main.innerHTML = `
+      <div class="page-header"><div class="page-title">MY PROFILE</div></div>
+      <div class="profile-header">
+        <div class="profile-avatar">${initials}</div>
+        <div>
+          <div class="profile-name">${u.name.toUpperCase()}</div>
+          <div class="profile-since">Member since ${new Date(u.createdAt).toLocaleDateString('en-US',{month:'long',year:'numeric'})} &middot; ${u.role.charAt(0).toUpperCase()+u.role.slice(1)} &middot; ${u.isVerified?'Verified':'Unverified'}</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:8px">
+            ${[1,2,3,4,5].map(s=>`<span class="star" style="color:${s<=Math.round(u.rating||0)?'var(--gold)':'var(--fog)'}">&#x2605;</span>`).join('')}
+            <span style="font-size:0.85rem;color:var(--ash)">${(u.rating||0).toFixed(1)} (${u.ratingCount||0} ratings)</span>
+          </div>
+        </div>
+      </div>
+      <div class="sell-grid">
+        <div class="form-card">
+          <div class="form-title">PERSONAL INFO</div>
+          <div class="form-group"><label class="form-label">Full Name</label><input type="text" class="form-input" id="profName" value="${u.name}" /></div>
+          <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-input" value="${u.email}" disabled style="opacity:0.6" /></div>
+          <div class="form-group"><label class="form-label">Phone</label><input type="tel" class="form-input" id="profPhone" value="${u.phone||''}" /></div>
+          <div class="form-group"><label class="form-label">Country</label><input type="text" class="form-input" id="profCountry" value="${u.country||''}" /></div>
+          <button class="btn btn-gold" style="margin-top:0.5rem" onclick="saveProfile()">Save Changes</button>
+        </div>
+        <div class="form-card">
+          <div class="form-title">NOTIFICATION PREFERENCES</div>
+          ${['outbid','auctionWon','endingSoon','listingApproved'].map(k=>`
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--fog)">
+            <span style="font-size:0.875rem">${k==='outbid'?'Outbid alerts':k==='auctionWon'?'Auction won':k==='endingSoon'?'Ending soon reminders':'Listing approved'}</span>
+            <input type="checkbox" ${(u.notifications&&u.notifications[k])?'checked':''} style="accent-color:var(--gold);width:16px;height:16px;cursor:pointer" />
+          </div>`).join('')}
+        </div>
+      </div>`;
+  } catch (err) {
+    main.innerHTML = `<div class="empty-state"><p>Could not load profile: ${err.message}</p></div>`;
+  }
+}
+
+async function saveProfile() {
+  try {
+    const name = document.getElementById('profName').value;
+    const phone = document.getElementById('profPhone').value;
+    const country = document.getElementById('profCountry').value;
+    await api('/auth/updatedetails', { method: 'PUT', body: JSON.stringify({ name, phone, country }) });
+    currentUser.name = name;
+    updateNavForUser();
+    showToast('Profile saved!', 'success');
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+// ── RESULTS ───────────────────────────────────────────────────────────────────
+async function renderResults(main) {
+  try {
+    const data = await api('/lots?status=ended&limit=50');
+    const items = data.data;
+    main.innerHTML = `
+      <div class="page-header"><div class="page-title">AUCTION RESULTS</div><div class="page-sub">Recently completed sales</div></div>
+      <div class="my-bids-table">
+        <table>
+          <thead><tr><th>Item</th><th>Category</th><th>Estimate</th><th>Hammer Price</th><th>Bids</th></tr></thead>
+          <tbody>${items.length ? items.map(lot=>`
+            <tr onclick="openItem('${lot._id}')" style="cursor:pointer">
+              <td style="font-weight:500">${lot.title}</td>
+              <td style="color:var(--ash);font-size:0.8rem">${lot.category}</td>
+              <td style="font-family:var(--font-mono);font-size:0.85rem">$${(lot.estimateLow||0).toLocaleString()}&ndash;$${(lot.estimateHigh||0).toLocaleString()}</td>
+              <td style="font-family:var(--font-mono);color:var(--success);font-weight:500">$${(lot.currentBid||0).toLocaleString()}</td>
+              <td>${lot.bidCount||0}</td>
+            </tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--ash)">No results yet</td></tr>'}</tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    main.innerHTML = `<div class="empty-state"><p>Could not load results: ${err.message}</p></div>`;
+  }
+}
+
+// ── AUCTION DETAIL MODAL ──────────────────────────────────────────────────────
+async function openItem(id) {
+  document.getElementById('auctionModal').classList.add('open');
+  document.getElementById('modalTitle').textContent = 'LOADING...';
+  try {
+    const data = await api('/lots/' + id);
+    currentItem = data.data;
+    const lot = currentItem;
+    const bids = data.bids || [];
+    document.getElementById('modalTitle').textContent = lot.category.toUpperCase() + ' — LOT';
+    document.getElementById('modalCat').textContent = lot.category;
+    document.getElementById('modalItemTitle').textContent = lot.title;
+    document.getElementById('modalDesc').textContent = lot.description;
+    document.getElementById('modalBidCurrent').textContent = lot.status === 'upcoming' ? 'TBD' : '$' + (lot.currentBid || 0).toLocaleString();
+    document.getElementById('modalBidCount').textContent = (lot.bidCount || 0) + ' bids';
+    document.getElementById('modalEst').textContent = '$' + (lot.estimateLow||0).toLocaleString() + '–$' + (lot.estimateHigh||0).toLocaleString();
+    const img = lot.images && lot.images[0] ? lot.images[0].url : '';
+    document.getElementById('modalMainImg').src = img;
+    document.getElementById('modalThumbs').innerHTML = (lot.images||[]).map((im,i)=>`
+      <div class="modal-thumb ${i===0?'active':''}" onclick="switchThumb(this,'${im.url}')">
+        <img src="${im.url}" loading="lazy" />
+      </div>`).join('');
+    document.getElementById('bidHistoryList').innerHTML = bids.length ? bids.map(b=>`
+      <div class="bid-item">
+        <span class="bidder">${b.bidder ? b.bidder.name.substring(0,1) + '***' : 'Anonymous'}</span>
+        <span class="bid-amt">$${b.amount.toLocaleString()}</span>
+        <span class="bid-time">${timeAgo(b.createdAt)}</span>
+      </div>`).join('') : '<div style="color:var(--mist);font-size:0.82rem;padding:0.5rem 0">No bids yet — be the first!</div>';
+    const endsIn = lot.endTime ? Math.max(0, Math.floor((new Date(lot.endTime) - new Date()) / 1000)) : 0;
+    startTimer(endsIn);
+    document.getElementById('placeBidBtn').style.display = lot.status === 'live' ? 'block' : 'none';
+    if (socket) socket.emit('lot:join', id);
+  } catch (err) {
+    showToast('Could not load item: ' + err.message, 'error');
+    closeAuctionModal();
+  }
+}
+
+function switchThumb(el, src) {
+  document.getElementById('modalMainImg').src = src;
+  document.querySelectorAll('.modal-thumb').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function closeAuctionModal() {
+  document.getElementById('auctionModal').classList.remove('open');
+  if (timerInterval) clearInterval(timerInterval);
+  if (currentItem && socket) socket.emit('lot:leave', currentItem._id);
+  currentItem = null;
+}
+
+function closeModalOutside(e) { if (e.target.id === 'auctionModal') closeAuctionModal(); }
+
+function startTimer(secs) {
+  if (timerInterval) clearInterval(timerInterval);
+  let s = secs;
+  const tick = () => {
+    document.getElementById('timerH').textContent = String(Math.floor(s/3600)).padStart(2,'0');
+    document.getElementById('timerM').textContent = String(Math.floor((s%3600)/60)).padStart(2,'0');
+    document.getElementById('timerS').textContent = String(s%60).padStart(2,'0');
+    if (s > 0) s--;
+  };
+  tick();
+  timerInterval = setInterval(tick, 1000);
+}
+
+async function placeBid() {
+  if (!currentUser) { showToast('Please sign in to place a bid', 'info'); closeAuctionModal(); openAuth(); return; }
+  const amount = parseFloat(document.getElementById('bidAmount').value);
+  if (!amount || isNaN(amount)) { showToast('Please enter a valid bid amount', 'error'); return; }
+  const btn = document.getElementById('placeBidBtn');
+  btn.textContent = 'Placing bid...'; btn.disabled = true;
+  try {
+    const data = await api('/lots/' + currentItem._id + '/bids', { method: 'POST', body: JSON.stringify({ amount }) });
+    document.getElementById('bidAmount').value = '';
+    document.getElementById('modalBidCurrent').textContent = '$' + data.data.currentBid.toLocaleString();
+    document.getElementById('modalBidCount').textContent = data.data.bidCount + ' bids';
+    showToast('Bid of $' + amount.toLocaleString() + ' placed!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+  btn.textContent = 'Place Bid'; btn.disabled = false;
+}
+
+// ── WATCHLIST ─────────────────────────────────────────────────────────────────
+async function toggleWatch(e, id) {
+  e.stopPropagation();
+  if (!currentUser) { showToast('Sign in to save items to your watchlist', 'info'); openAuth(); return; }
+  try {
+    await api('/users/me/watchlist/' + id, { method: 'POST' });
+    showToast('Added to watchlist', 'success');
+  } catch (_) {
+    try {
+      await api('/users/me/watchlist/' + id, { method: 'DELETE' });
+      showToast('Removed from watchlist', 'info');
+    } catch (err) { showToast(err.message, 'error'); }
+  }
+}
+
+// ── NOTIFICATIONS ─────────────────────────────────────────────────────────────
+async function loadNotifications() {
+  if (!currentUser) return;
+  try {
+    const data = await api('/users/me/notifications');
+    const notifs = data.data;
+    const unread = notifs.filter(n => !n.isRead).length;
+    const badge = document.getElementById('notifBadge');
+    badge.textContent = unread;
+    badge.style.display = unread > 0 ? 'flex' : 'none';
+    document.getElementById('notifList').innerHTML = notifs.length ? notifs.map(n=>`
+      <div class="notif-item">
+        <div class="notif-dot ${n.isRead?'read':''}"></div>
+        <div><div class="notif-text">${n.message}</div><div class="notif-time">${timeAgo(n.createdAt)}</div></div>
+      </div>`).join('') : '<div style="padding:2rem;text-align:center;color:var(--ash)">No notifications</div>';
+  } catch (_) {}
+}
+
+async function toggleNotif() {
+  notifOpen = !notifOpen;
+  document.getElementById('notifPanel').classList.toggle('open', notifOpen);
+  if (notifOpen) {
+    await loadNotifications();
+    if (currentUser) api('/users/me/notifications/read', { method: 'PUT', body: JSON.stringify({}) }).catch(()=>{});
+  }
+}
+
+// ── UTILITIES ─────────────────────────────────────────────────────────────────
+function formatTime(secs) {
+  if (secs <= 0) return 'Ended';
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  if (h > 24) return Math.floor(h/24) + 'd ' + (h%24) + 'h';
+  if (h > 0) return h + 'h ' + String(m).padStart(2,'0') + 'm';
+  return m + 'm ' + String(secs%60).padStart(2,'0') + 's';
+}
+
+function timeAgo(dateStr) {
+  const diff = Math.floor((new Date() - new Date(dateStr)) / 1000);
+  if (diff < 60) return diff + 's ago';
+  if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+  return Math.floor(diff/86400) + 'd ago';
+}
+
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  const icon = type === 'success' ? '&#x2713;' : type === 'error' ? '&#x2715;' : '&#x2139;';
+  t.innerHTML = '<span>' + icon + '</span><span>' + msg + '</span>';
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity 0.3s'; setTimeout(()=>t.remove(),300); }, 3500);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+renderAuthForm();
+restoreSession().then(() => render());
+</script>
+</body>
+</html>
